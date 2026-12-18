@@ -21,9 +21,9 @@ A lightweight, enterprise-grade suite of headless React accessibility hooks and 
 A portaled dialog primitive rendering directly into `document.body`.
 
 - **Accessible Naming API:** Strict TypeScript discriminated unions require one of three mutually exclusive accessible name paths:
-  1. Visual `title` mapped automatically via `aria-labelledby`.
-  2. External `aria-labelledby` referencing a custom element ID.
-  3. Headless `aria-label` string when no visual heading element is rendered.
+    1. Visual `title` mapped automatically via `aria-labelledby`.
+    2. External `aria-labelledby` referencing a custom element ID.
+    3. Headless `aria-label` string when no visual heading element is rendered.
 - **Accessible Description API:** Optional `description` automatically mapped via `aria-describedby`, with support for explicit overrides.
 - **Click-Outside & Dismissal Safety:** Employs pointer lifecycle tracking (`onMouseDown` + `onMouseUp`) to verify click events both originate and terminate on the backdrop before triggering `onClose`, preventing accidental dismissals when selecting text inside the dialog.
 - **Topmost Global Escape Routing:** Manages a shared, DOM-synchronized modal stack that captures the Escape key, prevents default propagation, and dismisses only the topmost active dialog.
@@ -62,21 +62,21 @@ The repository enforces accessibility and stability across unit, integration, an
 ### 1. Vitest & React Testing Library (`src/tests/`)
 
 - **Unit Testing (`useScrollLock.test.tsx`):**
-  - Verifies `overflow: hidden` assignment and scroll restoration.
-  - Validates reference counting across nested/stacked components.
-  - Verifies scrollbar width gap calculation in simulated viewports.
+    - Verifies `overflow: hidden` assignment and scroll restoration.
+    - Validates reference counting across nested/stacked components.
+    - Verifies scrollbar width gap calculation in simulated viewports.
 - **Unit Testing (`useFocusTrap.test.tsx`):**
-  - Verifies initial focus acquisition on dynamically rendered child targets.
-  - Tests forward circular Tab wrapping (last $\rightarrow$ first).
-  - Tests reverse circular Shift+Tab wrapping (first $\rightarrow$ last).
+    - Verifies initial focus acquisition on dynamically rendered child targets.
+    - Tests forward circular Tab wrapping (last $\rightarrow$ first).
+    - Tests reverse circular Shift+Tab wrapping (first $\rightarrow$ last).
 - **Integration Testing (`Modal.test.tsx`):**
-  - **Structure:** Verifies conditional unmounting and WAI-ARIA attribute relationships (`aria-modal`, `aria-labelledby`, `aria-describedby`).
-  - **Dismissal:** Tests Close button invocation, Escape keypress dismissal, and background click prevention.
-  - **Multi-Modal LIFO:** Confirms Escape key dismisses only the topmost dialog across 2-modal and 3-modal nested portal stacks.
-  - **Boundary Trapping:** Verifies backward wrap directly from container focus and ensures `disabled` buttons are excluded from the boundary calculation.
-  - **Focus Recovery:** Confirms focus is automatically rescued when an active focused button unmounts from the DOM.
-  - **Automated Accessibility Audit:** Executes in-memory `jest-axe` scans asserting zero accessibility violations (`toHaveNoViolations()`) against the rendered dialog tree.
-  - **Naming Contract:** Validates accessible name resolution across explicit IDs and title props.
+    - **Structure:** Verifies conditional unmounting and WAI-ARIA attribute relationships (`aria-modal`, `aria-labelledby`, `aria-describedby`).
+    - **Dismissal:** Tests Close button invocation, Escape keypress dismissal, and background click prevention.
+    - **Multi-Modal LIFO:** Confirms Escape key dismisses only the topmost dialog across 2-modal and 3-modal nested portal stacks.
+    - **Boundary Trapping:** Verifies backward wrap directly from container focus and ensures `disabled` buttons are excluded from the boundary calculation.
+    - **Focus Recovery:** Confirms focus is automatically rescued when an active focused button unmounts from the DOM.
+    - **Automated Accessibility Audit:** Executes in-memory `jest-axe` scans asserting zero accessibility violations (`toHaveNoViolations()`) against the rendered dialog tree.
+    - **Naming Contract:** Validates accessible name resolution across explicit IDs and title props.
 
 ### 2. Playwright & `@axe-core/playwright` (`e2e/modal.spec.ts`)
 
@@ -122,11 +122,11 @@ npx playwright test
 ## Roadmap & Enterprise Accessibility Next Steps
 
 1. **WAI-ARIA Alert Dialog Primitive (`AlertDialog`):**
-   - Introduce a specialized alert modal pattern adhering to `role="alertdialog"`.
-   - Configure initial focus to land on the least destructive element (e.g., "Cancel" rather than "Confirm/Delete").
+    - Introduce a specialized alert modal pattern adhering to `role="alertdialog"`.
+    - Configure initial focus to land on the least destructive element (e.g., "Cancel" rather than "Confirm/Delete").
 2. **Accessible Toast & Live Region Notifications:**
-   - Implement an ARIA live region manager (`aria-live="polite"` and `aria-live="assertive"`, `role="status"`, `role="alert"`) for non-modal dynamic updates.
+    - Implement an ARIA live region manager (`aria-live="polite"` and `aria-live="assertive"`, `role="status"`, `role="alert"`) for non-modal dynamic updates.
 3. **WCAG 2.2 Drag-and-Drop & Pointer Cancellation Primitives:**
-   - Add alternative keyboard controls for complex drag operations to support WCAG 2.2 Success Criterion 2.5.7 (Dragging Movements).
+    - Add alternative keyboard controls for complex drag operations to support WCAG 2.2 Success Criterion 2.5.7 (Dragging Movements).
 4. **Automated Continuous Accessibility Reporting in CI/CD:**
-   - Export axe-core SARIF test reports to GitHub Code Scanning and establish zero-regression gates for automated accessibility regressions.
+    - Export axe-core SARIF test reports to GitHub Code Scanning and establish zero-regression gates for automated accessibility regressions.
