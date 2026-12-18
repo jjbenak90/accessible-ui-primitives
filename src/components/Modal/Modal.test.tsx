@@ -4,7 +4,7 @@ import { axe } from 'jest-axe';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Modal } from './index';
-import { _resetModalStackForTesting } from './Modal';
+import { _resetModalStackForTesting } from './modalStack';
 
 describe('Modal Primitive', () => {
 	const defaultProps = {

@@ -1,60 +1,26 @@
-import React, { useEffect, useId, useRef } from 'react';
+import type React from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { useInert } from '../../hooks/useInert';
-import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { useFocusReturn } from '../../hooks/useFocusReturn';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
+import { useInert } from '../../hooks/useInert';
 import { useScrollLock } from '../../hooks/useScrollLock';
-import { type ModalProps, type ModalStackEntry } from './Modal.types';
+import type { ModalProps } from './Modal.types';
+import { registerModalStackEntry } from './modalStack';
 
-const modalStack: ModalStackEntry[] = [];
-
-const handleGlobalEscape = (event: KeyboardEvent) => {
-	if (event.key !== 'Escape' || modalStack.length === 0) return;
-
-	event.preventDefault();
-	event.stopPropagation();
-	event.stopImmediatePropagation();
-
-	// 1. If focus is inside one of the modals, close that modal
-	// Searching from the end of the array backwards (LIFO):
-	for (let i = modalStack.length - 1; i >= 0; i--) {
-		const entry = modalStack[i];
-		if (
-			entry.container.contains(document.activeElement) ||
-			entry.backdrop.contains(document.activeElement)
-		) {
-			entry.onClose();
-			return;
-		}
+function resolveDialogLabelledBy(
+	ariaLabel: string | undefined,
+	explicitLabelledBy: string | undefined,
+	headingId: string | undefined
+): string | undefined {
+	if (ariaLabel) {
+		return undefined;
 	}
-
-	// 2. Fallback: If focus is not inside a modal, find the topmost dialog in the DOM
-	const openDialogs = Array.from(
-		document.querySelectorAll<HTMLElement>('[role="dialog"]')
-	);
-	const topmostDialog = openDialogs[openDialogs.length - 1];
-
-	if (topmostDialog) {
-		const matchingEntry = modalStack.find(
-			(entry) =>
-				entry.container === topmostDialog ||
-				entry.container.contains(topmostDialog)
-		);
-		if (matchingEntry) {
-			matchingEntry.onClose();
-			return;
-		}
+	if (explicitLabelledBy) {
+		return explicitLabelledBy;
 	}
-
-	// 3. Last-resort fallback to top of stack
-	modalStack[modalStack.length - 1]?.onClose();
-};
-
-// eslint-disable-next-line react-refresh/only-export-components -- Extracted to modalStack.ts in Commit 0.2
-export const _resetModalStackForTesting = (): void => {
-	modalStack.length = 0;
-	document.removeEventListener('keydown', handleGlobalEscape, true);
-};
+	return headingId;
+}
 
 export const Modal: React.FC<ModalProps> = ({
 	isOpen,
@@ -79,9 +45,11 @@ export const Modal: React.FC<ModalProps> = ({
 	const headingId = title
 		? (explicitLabelledBy ?? generatedTitleId)
 		: undefined;
-	const dialogLabelledBy = ariaLabel
-		? undefined
-		: (explicitLabelledBy ?? (title ? headingId : undefined));
+	const dialogLabelledBy = resolveDialogLabelledBy(
+		ariaLabel,
+		explicitLabelledBy,
+		headingId
+	);
 	const dialogLabel = dialogLabelledBy ? undefined : ariaLabel;
 	const effectiveDescId =
 		explicitDescribedBy ?? (description ? generatedDescId : undefined);
@@ -89,12 +57,13 @@ export const Modal: React.FC<ModalProps> = ({
 	// 1. Lock scroll on body when modal is open
 	useScrollLock(isOpen && lockScroll);
 
-	// 2. Maintain focus boundary and restoration
+	// 2. Freeze sibling background DOM nodes while open (registered before useFocusReturn
+	//    so background roots are unfrozen before focus returns on unmount)
+	useInert(isOpen, backdropRef);
+
+	// 3. Maintain focus boundary and deterministic restoration
 	useFocusReturn(isOpen);
 	const containerRef = useFocusTrap<HTMLDivElement>(isOpen, initialFocusRef);
-
-	// 3. Locks down #storybook-root, #root, and any sibling DOM nodes while open
-	useInert(isOpen, backdropRef);
 
 	// 4. Backdrop click dismissal: Only dismiss if both mousedown and mouseup occur on the backdrop
 	const handleBackdropMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -116,7 +85,7 @@ export const Modal: React.FC<ModalProps> = ({
 		onCloseRef.current = onClose;
 	});
 
-	// Register with DOM-ordered stack on document
+	// Register with DOM-ordered LIFO stack on document
 	useEffect(() => {
 		const backdrop = backdropRef.current;
 		const container = containerRef.current;
@@ -124,32 +93,12 @@ export const Modal: React.FC<ModalProps> = ({
 		// Narrow both out of `null`
 		if (!isOpen || !backdrop || !container) return;
 
-		if (modalStack.length === 0) {
-			document.addEventListener('keydown', handleGlobalEscape, true);
-		}
-
-		const entry: ModalStackEntry = {
+		return registerModalStackEntry({
 			backdrop,
 			container,
 			onClose: () => onCloseRef.current(),
-		};
-
-		modalStack.push(entry);
-
-		return () => {
-			const idx = modalStack.indexOf(entry);
-			if (idx !== -1) {
-				modalStack.splice(idx, 1);
-			}
-			if (modalStack.length === 0) {
-				document.removeEventListener(
-					'keydown',
-					handleGlobalEscape,
-					true
-				);
-			}
-		};
-	}, [isOpen]);
+		});
+	}, [isOpen, containerRef]);
 
 	if (!isOpen) return null;
 

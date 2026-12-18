@@ -1,0 +1,87 @@
+import { Canvas, Meta } from '@storybook/addon-docs/blocks';
+import * as ModalStories from './Modal.stories';
+
+<Meta of={ModalStories} />
+
+# Modal
+
+`Modal` is a portaled React 19 dialog primitive engineered for **WCAG 2.2 Level AA/AAA** and the **W3C WAI-ARIA Authoring Practices Guide (APG) Modal Dialog Pattern**. It mounts directly into `document.body`, traps keyboard focus, freezes sibling background DOM trees via HTML `inert`, locks document scrolling without layout shift, and deterministically restores focus to the invoking trigger on close.
+
+<Canvas of={ModalStories.Default} />
+
+## Accessible Naming Contract
+
+TypeScript enforces one of three valid WAI-ARIA accessible naming paths at compile time:
+
+| Naming Strategy  | Required Prop     | Rendered Heading | ARIA Linkage                                                          |
+| ---------------- | ----------------- | ---------------- | --------------------------------------------------------------------- |
+| Visual heading   | `title`           | `<h2 id={...}>`  | `aria-labelledby` points to the generated (or overridden) heading ID. |
+| Headless label   | `aria-label`      | None             | Sets `aria-label` directly on `role="dialog"`.                        |
+| External heading | `aria-labelledby` | None             | References an existing heading element ID provided by the caller.     |
+
+## Keyboard & Focus Management
+
+| Behavior                   | Hook / Mechanism           | Guarantee                                                                                                                                                                  |
+| -------------------------- | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Initial focus              | `useFocusTrap`             | Defers via `requestAnimationFrame` so portals paint before moving focus to `initialFocusRef`, the first visible tabbable control, or the dialog container.                 |
+| Circular Tab trapping      | `useFocusTrap`             | Captures `Tab` and `Shift+Tab` to wrap cleanly between first and last visible, non-disabled interactive targets, and rescues orphaned focus if an active element unmounts. |
+| Background freezing        | `useInert`                 | Applies reference-counted `inert` to background roots (`#root`, `#storybook-root`) so nested child dialogs never unfreeze the page while a parent dialog remains open.     |
+| Deterministic focus return | `useFocusReturn`           | Captures `document.activeElement` synchronously in `useLayoutEffect` and restores focus to the trigger when closing or unmounting.                                         |
+| LIFO Escape stack          | `modalStack.ts`            | Dismisses only the topmost active dialog when `Escape` is pressed across nested modals.                                                                                    |
+| Safe backdrop click        | Pointer lifecycle tracking | Dismisses on backdrop click only when both `mousedown` and `mouseup` occur directly on the backdrop element.                                                               |
+| Scroll locking             | `useScrollLock`            | Reference-counted `overflow: hidden` with automatic scrollbar-width `paddingRight` compensation.                                                                           |
+
+## Props
+
+| Prop               | Type                             | Required    | Default | Description                                                                                                                     |
+| ------------------ | -------------------------------- | ----------- | ------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `isOpen`           | `boolean`                        | Yes         | —       | Controls whether the dialog portal is mounted and active.                                                                       |
+| `onClose`          | `() => void`                     | Yes         | —       | Callback invoked on `Escape`, Close button click, or valid backdrop click.                                                      |
+| `title`            | `ReactNode`                      | Conditional | —       | Visual dialog heading automatically wired via `aria-labelledby`. Required unless `aria-label` or `aria-labelledby` is provided. |
+| `aria-label`       | `string`                         | Conditional | —       | Headless accessible name used when no visual `title` heading is rendered.                                                       |
+| `aria-labelledby`  | `string`                         | Conditional | —       | Explicit ID of an element labelling the dialog (can also override the generated ID when paired with `title`).                   |
+| `description`      | `ReactNode`                      | No          | —       | Optional explanatory text automatically linked via `aria-describedby`.                                                          |
+| `aria-describedby` | `string`                         | No          | —       | Explicit description element ID overriding the generated description linkage.                                                   |
+| `children`         | `ReactNode`                      | Yes         | —       | Dialog body content rendered inside the modal card.                                                                             |
+| `initialFocusRef`  | `RefObject<HTMLElement \| null>` | No          | —       | Optional element inside the dialog to receive initial focus instead of the first tabbable control.                              |
+| `lockScroll`       | `boolean`                        | No          | `true`  | Locks document scrolling via `useScrollLock` while the dialog is open.                                                          |
+| `className`        | `string`                         | No          | `''`    | Additional Tailwind utility classes merged onto the dialog surface container.                                                   |
+
+## Basic Usage
+
+```tsx
+import { useState } from 'react';
+import { Modal } from './Modal';
+
+export function SettingsDialogExample() {
+	const [isOpen, setIsOpen] = useState(false);
+
+	return (
+		<>
+			<button type="button" onClick={() => setIsOpen(true)}>
+				Open settings
+			</button>
+			<Modal
+				isOpen={isOpen}
+				onClose={() => setIsOpen(false)}
+				title="Workspace Settings"
+				description="Update preferences for this session."
+			>
+				<div className="flex justify-end gap-2">
+					<button type="button" onClick={() => setIsOpen(false)}>
+						Done
+					</button>
+				</div>
+			</Modal>
+		</>
+	);
+}
+```
+
+## Stories
+
+### Headless `aria-label`
+
+Demonstrates a modal with no visual `<h2>` header bar title, relying on `aria-label` for its accessible name.
+
+<Canvas of={ModalStories.HeadlessAriaLabel} />

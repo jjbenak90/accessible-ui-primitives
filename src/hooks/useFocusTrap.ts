@@ -147,10 +147,10 @@ export function useFocusTrap<T extends HTMLElement>(
 
 		return () => {
 			if (frameId !== null) window.cancelAnimationFrame(frameId);
-			document.removeEventListener('focusin', handleFocusIn);
+			container.removeEventListener('focusin', handleFocusIn);
 			document.removeEventListener('keydown', handleKeyDown, true);
 		};
-	}, [isOpen]);
+	}, [isOpen, initialFocusRef]);
 
 	return containerRef;
 }

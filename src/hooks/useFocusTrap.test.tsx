@@ -1,20 +1,26 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import React, { useEffect, useState } from 'react';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import React, { useEffect, useRef, useState } from 'react';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { useFocusTrap } from './useFocusTrap';
 
 // Harness 1: Reproduces dynamic / delayed child rendering
-// Simulates a component that renders its interactive targets dynamically
+// Simulates a component that renders its interactive targets asynchronously
 // (e.g. data fetching, animated entrances, or portal-mounted form fields)
 const DynamicContentModal: React.FC<{ isOpen: boolean }> = ({ isOpen }) => {
 	const containerRef = useFocusTrap<HTMLDivElement>(isOpen);
 	const [ready, setReady] = useState(false);
 
 	useEffect(() => {
-		// Child fields mount after the initial render cycle (e.g., transition or data ready)
-		// eslint-disable-next-line react-hooks/set-state-in-effect -- Resolved in Commit 0.2
-		setReady(true);
+		let cancelled = false;
+		queueMicrotask(() => {
+			if (!cancelled) {
+				setReady(true);
+			}
+		});
+		return () => {
+			cancelled = true;
+		};
 	}, []);
 
 	if (!isOpen) return null;
@@ -24,14 +30,9 @@ const DynamicContentModal: React.FC<{ isOpen: boolean }> = ({ isOpen }) => {
 			ref={containerRef}
 			role="dialog"
 			aria-label="Dynamic Content Modal"
-			data-testid="trap-container"
 			tabIndex={-1}
 		>
-			{ready ? (
-				<button type="button" data-testid="child-button">
-					Click Me
-				</button>
-			) : null}
+			{ready ? <button type="button">Click Me</button> : null}
 		</div>
 	);
 };
@@ -52,6 +53,31 @@ const FocusCycleHarness: React.FC<{ isOpen: boolean }> = ({ isOpen }) => {
 			<button type="button">First Target</button>
 			<input type="text" placeholder="Middle Field" />
 			<button type="button">Last Target</button>
+		</div>
+	);
+};
+
+// Harness 3: Tests explicit initialFocusRef targeting
+const InitialFocusHarness: React.FC<{ isOpen: boolean }> = ({ isOpen }) => {
+	const preferredTargetRef = useRef<HTMLButtonElement | null>(null);
+	const containerRef = useFocusTrap<HTMLDivElement>(
+		isOpen,
+		preferredTargetRef
+	);
+
+	if (!isOpen) return null;
+
+	return (
+		<div
+			ref={containerRef}
+			role="dialog"
+			aria-label="Custom Initial Focus"
+			tabIndex={-1}
+		>
+			<button type="button">First Button</button>
+			<button type="button" ref={preferredTargetRef}>
+				Preferred Target
+			</button>
 		</div>
 	);
 };
@@ -86,7 +112,6 @@ describe('useFocusTrap test suite', () => {
 	it('focuses the first interactive element when children mount dynamically', async () => {
 		render(<DynamicContentModal isOpen={true} />);
 
-		// Asynchronously query elements by their semantic accessible roles
 		const dialog = await screen.findByRole('dialog', {
 			name: /dynamic content modal/i,
 		});
@@ -94,10 +119,39 @@ describe('useFocusTrap test suite', () => {
 
 		const button = await screen.findByRole('button', { name: /click me/i });
 
-		// waitFor polls until the requestAnimationFrame callback executes
 		await waitFor(() => {
 			expect(document.activeElement).toBe(button);
 		});
+	});
+
+	it('focuses initialFocusRef when provided and visible', async () => {
+		render(<InitialFocusHarness isOpen={true} />);
+
+		const preferredTarget = await screen.findByRole('button', {
+			name: /preferred target/i,
+		});
+
+		await waitFor(() => {
+			expect(document.activeElement).toBe(preferredTarget);
+		});
+	});
+
+	it('removes the focusin listener from the container element on cleanup', async () => {
+		const removeListenerSpy = vi.spyOn(
+			HTMLElement.prototype,
+			'removeEventListener'
+		);
+
+		const { unmount } = render(<FocusCycleHarness isOpen={true} />);
+		await screen.findByRole('dialog', { name: /trapped area/i });
+
+		unmount();
+
+		expect(removeListenerSpy).toHaveBeenCalledWith(
+			'focusin',
+			expect.any(Function)
+		);
+		removeListenerSpy.mockRestore();
 	});
 
 	it('cycles focus to first element when Tab is pressed on the last element', async () => {

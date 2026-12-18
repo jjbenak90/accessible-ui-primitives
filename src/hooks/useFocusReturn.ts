@@ -8,29 +8,40 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
  */
 export function useFocusReturn(isOpen: boolean): void {
 	const previouslyFocusedElementRef = useRef<HTMLElement | null>(null);
+	const wasOpenRef = useRef(false);
 
-	// Use useLayoutEffect to guard against async nonsense
+	// Capture the active trigger synchronously before layout paint and focus trap mutations
 	useLayoutEffect(() => {
-		if (isOpen) {
+		if (isOpen && !wasOpenRef.current) {
 			previouslyFocusedElementRef.current =
-				document.activeElement as HTMLElement | null;
+				document.activeElement instanceof HTMLElement
+					? document.activeElement
+					: null;
 		}
 	}, [isOpen]);
 
+	// Restore focus when transitioning from open -> closed (runs after sibling cleanups like useInert)
 	useEffect(() => {
-		return () => {
-			if (!isOpen && previouslyFocusedElementRef.current?.isConnected) {
-				previouslyFocusedElementRef.current.focus();
-			}
+		if (wasOpenRef.current && !isOpen) {
+			const target = previouslyFocusedElementRef.current;
 			previouslyFocusedElementRef.current = null;
-		};
+			if (target?.isConnected) {
+				target.focus();
+			}
+		}
+		wasOpenRef.current = isOpen;
 	}, [isOpen]);
 
-	// Fallback cleanup if parent unmounts without isOpen transitioning to false
+	// Fallback cleanup if the host component unmounts while still open
 	useEffect(() => {
 		return () => {
-			if (previouslyFocusedElementRef.current?.isConnected) {
-				previouslyFocusedElementRef.current.focus();
+			if (wasOpenRef.current) {
+				const target = previouslyFocusedElementRef.current;
+				previouslyFocusedElementRef.current = null;
+				wasOpenRef.current = false;
+				if (target?.isConnected) {
+					target.focus();
+				}
 			}
 		};
 	}, []);
