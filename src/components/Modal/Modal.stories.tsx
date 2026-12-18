@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { useState } from 'react';
-import { expect, fn, userEvent, within } from 'storybook/test';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { Modal } from './Modal';
 
 interface InteractiveStandardModalProps {
@@ -100,7 +100,7 @@ function InteractiveHeadlessModalWrapper({
 			<button
 				type="button"
 				onClick={() => setIsOpen(true)}
-				className="rounded-lg bg-neutral-800 px-4 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-neutral-900 dark:bg-neutral-700 dark:hover:bg-neutral-600"
+				className="rounded-lg bg-neutral-800 px-4 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:bg-neutral-700 dark:hover:bg-neutral-600"
 			>
 				Open Headless Modal
 			</button>
@@ -127,7 +127,7 @@ function InteractiveHeadlessModalWrapper({
 						<button
 							type="button"
 							onClick={handleClose}
-							className="rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white dark:bg-neutral-100 dark:text-neutral-900"
+							className="rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:bg-neutral-100 dark:text-neutral-900"
 						>
 							Done
 						</button>
@@ -256,4 +256,70 @@ export const HeadlessAriaLabel: Story = {
 			className={args.className}
 		/>
 	),
+	play: async ({ canvasElement, step, args }) => {
+		const canvas = within(canvasElement);
+		const openButton = await canvas.findByRole('button', {
+			name: /open headless modal/i,
+		});
+
+		await step('Trigger headless modal open', async () => {
+			await userEvent.click(openButton);
+		});
+
+		const body = within(document.body);
+		const dialog = await body.findByRole('dialog', {
+			name: 'Raw Telemetry Snapshot',
+		});
+
+		await step(
+			'Verify headless aria-label contract (no h2 heading or aria-labelledby)',
+			async () => {
+				await expect(dialog).toBeInTheDocument();
+				await expect(dialog).toHaveAttribute('aria-modal', 'true');
+				await expect(dialog).toHaveAttribute(
+					'aria-label',
+					'Raw Telemetry Snapshot'
+				);
+				await expect(dialog).not.toHaveAttribute('aria-labelledby');
+				await expect(
+					body.queryByRole('heading', { level: 2 })
+				).not.toBeInTheDocument();
+			}
+		);
+
+		const closeButton = await body.findByRole('button', {
+			name: /close dialog/i,
+		});
+		const doneButton = await body.findByRole('button', { name: /done/i });
+
+		await step('Verify initial focus lands on Close button', async () => {
+			await waitFor(async () => {
+				await expect(closeButton).toHaveFocus();
+			});
+		});
+
+		await step('Test bidirectional focus trap Tab cycle', async () => {
+			await userEvent.tab();
+			await expect(doneButton).toHaveFocus();
+
+			await userEvent.tab();
+			await expect(closeButton).toHaveFocus();
+
+			await userEvent.tab({ shift: true });
+			await expect(doneButton).toHaveFocus();
+		});
+
+		await step(
+			'Verify Done button dismissal and deterministic focus restoration',
+			async () => {
+				await userEvent.click(doneButton);
+				await expect(args.onClose).toHaveBeenCalled();
+
+				await expect(
+					body.queryByRole('dialog')
+				).not.toBeInTheDocument();
+				await expect(openButton).toHaveFocus();
+			}
+		);
+	},
 };
