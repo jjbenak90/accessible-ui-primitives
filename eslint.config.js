@@ -55,7 +55,12 @@ export default tseslint.config(
 		},
 	},
 	{
-		files: ['playwright.config.ts', 'vite.config.ts', 'vitest.config.ts'],
+		files: [
+			'playwright.config.ts',
+			'vite.config.ts',
+			'vite.lib.config.ts',
+			'vitest.config.ts',
+		],
 		languageOptions: {
 			ecmaVersion: 2022,
 			globals: globals.node,

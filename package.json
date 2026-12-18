@@ -1,11 +1,47 @@
 {
-	"name": "accessible-ui-primitives",
-	"private": true,
-	"version": "0.0.0",
+	"name": "@jjbenak90/accessible-ui-primitives",
+	"private": false,
+	"version": "0.1.0",
+	"description": "WCAG 2.2 AA and WAI-ARIA APG compliant React 19 accessibility primitives and hooks.",
 	"type": "module",
+	"sideEffects": false,
+	"main": "./dist/index.js",
+	"module": "./dist/index.js",
+	"types": "./dist/index.d.ts",
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"import": "./dist/index.js"
+		}
+	},
+	"files": [
+		"dist",
+		"README.md"
+	],
+	"publishConfig": {
+		"access": "public",
+		"registry": "https://registry.npmjs.org/"
+	},
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/jjbenak90/accessible-ui-primitives.git"
+	},
+	"keywords": [
+		"react",
+		"accessibility",
+		"a11y",
+		"wai-aria",
+		"wcag",
+		"modal",
+		"focus-trap",
+		"hooks",
+		"ui-primitives"
+	],
 	"scripts": {
 		"dev": "vite",
 		"build": "tsc -b && vite build",
+		"build:lib": "vite build --config vite.lib.config.ts && tsc -p tsconfig.lib.json --emitDeclarationOnly",
+		"prepublishOnly": "npm run check && npm run build:lib",
 		"lint": "eslint .",
 		"lint:fix": "eslint . --fix",
 		"test": "vitest run",
@@ -19,16 +55,16 @@
 		"storybook": "storybook dev -p 6006",
 		"build-storybook": "storybook build"
 	},
-	"dependencies": {
-		"@storybook/react": "^10.6.5",
-		"react": "^19.3.1",
-		"react-dom": "^19.3.1"
+	"peerDependencies": {
+		"react": "^19.0.0",
+		"react-dom": "^19.0.0"
 	},
 	"devDependencies": {
 		"@axe-core/playwright": "^4.14.0",
 		"@eslint/js": "^9.39.5",
 		"@playwright/test": "^1.64.1",
 		"@storybook/addon-docs": "^10.6.5",
+		"@storybook/react": "^10.6.5",
 		"@storybook/react-vite": "^10.6.5",
 		"@tailwindcss/vite": "^4.3.4",
 		"@testing-library/jest-dom": "^7.0.1",
@@ -53,6 +89,8 @@
 		"postcss": "^8.5.32",
 		"prettier": "^3.9.10",
 		"prettier-plugin-tailwindcss": "^0.8.1",
+		"react": "^19.3.1",
+		"react-dom": "^19.3.1",
 		"react-docgen-typescript": "^2.4.0",
 		"remark-gfm": "^4.0.1",
 		"storybook": "^10.6.5",
