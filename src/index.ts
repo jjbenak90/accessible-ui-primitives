@@ -1,3 +1,4 @@
+export { LiveRegion, type LiveRegionProps } from './components/LiveRegion';
 export { Modal } from './components/Modal';
 export type { ModalProps } from './components/Modal';
 export { useFocusReturn } from './hooks/useFocusReturn';

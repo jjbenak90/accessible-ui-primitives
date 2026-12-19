@@ -1,0 +1,83 @@
+import { Canvas, Meta } from '@storybook/addon-docs/blocks';
+import * as LiveRegionStories from './LiveRegion.stories';
+
+<Meta of={LiveRegionStories} />
+
+# LiveRegion
+
+`LiveRegion` renders a pair of visually hidden ARIA live regions — one **polite** (`role="status"`) and one **assertive** (`role="alert"`) — so screen readers announce dynamic UI updates without moving keyboard focus.
+
+<Canvas of={LiveRegionStories.InteractiveAnnouncer} />
+
+## Channels & Politeness
+
+| Channel   | Role     | Implicit Politeness | `aria-atomic` | `data-testid`     | When to Use                                                                                    |
+| --------- | -------- | ------------------- | ------------- | ----------------- | ---------------------------------------------------------------------------------------------- |
+| Polite    | `status` | `polite`            | `true`        | `${id}-polite`    | Non-intrusive updates that wait for current speech to finish (confirmations, matching counts). |
+| Assertive | `alert`  | `assertive`         | `true`        | `${id}-assertive` | Urgent updates that interrupt current speech (zero-match filter states, critical errors).      |
+
+> **Speech hygiene note:** `LiveRegion` intentionally relies on the implicit live-region semantics of `role="status"` and `role="alert"` without adding redundant `aria-live` attributes, avoiding double announcements in screen readers such as Windows Narrator and NVDA.
+
+## Why Visually Hidden (Not `display: none`)
+
+Screen readers ignore elements hidden with `display: none` (`hidden`) or `visibility: hidden` (`invisible`) because those styles remove nodes from the accessibility tree. `LiveRegion` uses Tailwind's `sr-only` utility class so both channels stay invisible on screen while remaining mounted and observable by assistive technologies.
+
+> **Mounting tip:** Render `<LiveRegion />` unconditionally in a stable parent even when both messages are empty (`""`). Assistive technologies only reliably speak updates injected into live regions that are already present in the DOM.
+
+## Props
+
+| Prop               | Type     | Required | Default         | Description                                                                                                                  |
+| ------------------ | -------- | -------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `politeMessage`    | `string` | Yes      | —               | Text rendered into the `role="status"` polite live region.                                                                   |
+| `assertiveMessage` | `string` | Yes      | —               | Text rendered into the `role="alert"` assertive live region.                                                                 |
+| `id`               | `string` | No       | `'live-region'` | Base `id` and `data-testid` prefix applied to the container (`${id}`) and child regions (`${id}-polite`, `${id}-assertive`). |
+
+## Basic Usage
+
+```tsx
+import { useState } from 'react';
+import { LiveRegion } from '@jjbenak/accessible-ui-primitives';
+
+export function SaveStatusExample() {
+	const [politeMessage, setPoliteMessage] = useState('');
+	const [assertiveMessage, setAssertiveMessage] = useState('');
+
+	return (
+		<>
+			<button
+				type="button"
+				onClick={() => {
+					setAssertiveMessage('');
+					setPoliteMessage('Settings saved.');
+				}}
+			>
+				Save
+			</button>
+			<LiveRegion
+				id="app-live-region"
+				politeMessage={politeMessage}
+				assertiveMessage={assertiveMessage}
+			/>
+		</>
+	);
+}
+```
+
+## Stories
+
+### Polite Status
+
+Non-intrusive announcement rendered in the `role="status"` region.
+
+<Canvas of={LiveRegionStories.PoliteStatus} />
+
+### Assertive Alert
+
+Urgent announcement rendered in the `role="alert"` region.
+
+<Canvas of={LiveRegionStories.AssertiveAlert} />
+
+## Testing Notes
+
+- Query live regions with `await screen.findByRole('status')` and `await screen.findByRole('alert')`, or by `${id}-polite` / `${id}-assertive` test IDs when multiple live regions exist.
+- Verify both channels remain in the accessibility tree with `sr-only` and without `display: none` or `visibility: hidden`.
