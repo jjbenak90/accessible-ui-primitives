@@ -1,7 +1,7 @@
 {
 	"name": "@jjbenak/accessible-ui-primitives",
 	"private": false,
-	"version": "0.3.0",
+	"version": "0.4.0",
 	"description": "WCAG 2.2 AA and WAI-ARIA APG compliant React 19 accessibility primitives and hooks.",
 	"type": "module",
 	"sideEffects": false,
@@ -34,6 +34,7 @@
 		"wcag",
 		"modal",
 		"live-region",
+		"skip-link",
 		"focus-trap",
 		"hooks",
 		"ui-primitives"

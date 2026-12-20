@@ -1,0 +1,57 @@
+import { Canvas, Meta } from '@storybook/addon-docs/blocks';
+import * as SkipLinkStories from './SkipLink.stories';
+
+<Meta of={SkipLinkStories} />
+
+# SkipLink
+
+`SkipLink` implements the **WCAG 2.4.1 (Bypass Blocks)** skip-navigation pattern. It stays visually hidden until a keyboard user tabs onto it (`sr-only focus:not-sr-only focus:fixed`), then appears as a high-contrast fixed overlay in the top-left corner without causing cumulative layout shift (CLS).
+
+<Canvas of={SkipLinkStories.Default} />
+
+## Why `focus:fixed` Matters
+
+Using `sr-only` paired with `focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50` keeps the link out of normal document flow even while visible, ensuring page headers and sticky toolbars never jump when keyboard users tab into the page.
+
+## Props
+
+| Prop          | Type                                             | Required | Default | Description                                                                                                                         |
+| ------------- | ------------------------------------------------ | -------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `href`        | `string`                                         | Yes      | —       | Hash target or URL to skip to (for example, `#main-content` or `#interactive-canvas`).                                              |
+| `children`    | `ReactNode`                                      | Yes      | —       | Accessible label announced by screen readers and shown visually when focused.                                                       |
+| `onActivate`  | `(event: MouseEvent<HTMLAnchorElement>) => void` | No       | —       | Optional click/Enter handler for custom focus handoff (such as focusing an active `[tabindex="0"]` item inside a composite widget). |
+| `focusTarget` | `boolean`                                        | No       | `false` | When `true` (and `onActivate` is omitted), scrolls and programmatically focuses the DOM element matching `#target-id`.              |
+| `className`   | `string`                                         | No       | —       | Optional Tailwind utility classes appended to the base skip-link styles.                                                            |
+| `id`          | `string`                                         | No       | —       | Optional `id` attribute applied to the underlying `<a>` element.                                                                    |
+
+## Basic Usage
+
+```tsx
+import { SkipLink } from '@jjbenak/accessible-ui-primitives';
+
+export function AppShell({ children }: { children: React.ReactNode }) {
+	return (
+		<>
+			<SkipLink href="#main-content" focusTarget>
+				Skip to main content
+			</SkipLink>
+			<header>{/* Navigation controls */}</header>
+			<main id="main-content" tabIndex={-1}>
+				{children}
+			</main>
+		</>
+	);
+}
+```
+
+## Composite Widget Focus Handoff
+
+When skipping directly into a roving-tabindex composite widget (such as an interactive canvas or toolbar), pass `onActivate` to move DOM focus directly onto the active `[tabindex="0"]` control:
+
+<Canvas of={SkipLinkStories.CustomCompositeFocusHandoff} />
+
+## Testing Notes
+
+- Query the link with `await screen.findByRole('link', { name: 'Skip to main content' })`.
+- Verify `sr-only`, `focus:not-sr-only`, and `focus:fixed` classes are present so focus never shifts layout.
+- Test keyboard activation (`await user.tab(); await user.keyboard('{Enter}');`) to confirm DOM focus moves to the target landmark or active control.
