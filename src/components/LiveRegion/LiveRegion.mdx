@@ -32,24 +32,26 @@ Screen readers ignore elements hidden with `display: none` (`hidden`) or `visibi
 | `assertiveMessage` | `string` | Yes      | —               | Text rendered into the `role="alert"` assertive live region.                                                                 |
 | `id`               | `string` | No       | `'live-region'` | Base `id` and `data-testid` prefix applied to the container (`${id}`) and child regions (`${id}-polite`, `${id}-assertive`). |
 
+## Pairing with `useLiveAnnouncement`
+
+Use `useLiveAnnouncement()` to drive `<LiveRegion />`. It manages independent polite and assertive channels, trims whitespace, and cycles identical repeated messages through a brief clear (`reannounceDelayMs = 20` by default) so screen readers speak repeated updates.
+
 ## Basic Usage
 
 ```tsx
-import { useState } from 'react';
-import { LiveRegion } from '@jjbenak/accessible-ui-primitives';
+import {
+	LiveRegion,
+	useLiveAnnouncement,
+} from '@jjbenak/accessible-ui-primitives';
 
 export function SaveStatusExample() {
-	const [politeMessage, setPoliteMessage] = useState('');
-	const [assertiveMessage, setAssertiveMessage] = useState('');
+	const { politeMessage, assertiveMessage, announce } = useLiveAnnouncement();
 
 	return (
 		<>
 			<button
 				type="button"
-				onClick={() => {
-					setAssertiveMessage('');
-					setPoliteMessage('Settings saved.');
-				}}
+				onClick={() => announce('Settings saved.', 'polite')}
 			>
 				Save
 			</button>

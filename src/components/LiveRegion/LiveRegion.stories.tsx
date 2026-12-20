@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react';
+import { useEffect, useRef } from 'react';
 import { useArgs } from 'storybook/preview-api';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { useLiveAnnouncement } from '../../hooks/useLiveAnnouncement';
 import { LiveRegion, type LiveRegionProps } from './LiveRegion';
 
 const BUTTON_CLASSES =
@@ -49,17 +51,59 @@ function ChannelInspector({
 }
 
 interface InteractiveLiveRegionWrapperProps extends LiveRegionProps {
-	onUpdateMessages: (
-		next: Pick<LiveRegionProps, 'politeMessage' | 'assertiveMessage'>
+	onSyncArgs: (
+		next: Partial<
+			Pick<LiveRegionProps, 'politeMessage' | 'assertiveMessage'>
+		>
 	) => void;
 }
 
 function InteractiveLiveRegionWrapper({
 	id,
-	politeMessage,
-	assertiveMessage,
-	onUpdateMessages,
+	politeMessage: controlPoliteMessage,
+	assertiveMessage: controlAssertiveMessage,
+	onSyncArgs,
 }: InteractiveLiveRegionWrapperProps) {
+	const { politeMessage, assertiveMessage, announce, clearAnnouncements } =
+		useLiveAnnouncement();
+
+	const lastSyncedRef = useRef({ polite: '', assertive: '' });
+	const onSyncArgsRef = useRef(onSyncArgs);
+
+	useEffect(() => {
+		onSyncArgsRef.current = onSyncArgs;
+	});
+
+	// Push hook state updates outward into Storybook Controls
+	useEffect(() => {
+		if (
+			lastSyncedRef.current.polite === politeMessage &&
+			lastSyncedRef.current.assertive === assertiveMessage
+		) {
+			return;
+		}
+		lastSyncedRef.current = {
+			polite: politeMessage,
+			assertive: assertiveMessage,
+		};
+		onSyncArgsRef.current({ politeMessage, assertiveMessage });
+	}, [politeMessage, assertiveMessage]);
+
+	// Forward direct edits made in the Storybook Controls panel into useLiveAnnouncement
+	useEffect(() => {
+		if (controlPoliteMessage !== lastSyncedRef.current.polite) {
+			lastSyncedRef.current.polite = controlPoliteMessage;
+			announce(controlPoliteMessage, 'polite');
+		}
+	}, [controlPoliteMessage, announce]);
+
+	useEffect(() => {
+		if (controlAssertiveMessage !== lastSyncedRef.current.assertive) {
+			lastSyncedRef.current.assertive = controlAssertiveMessage;
+			announce(controlAssertiveMessage, 'assertive');
+		}
+	}, [controlAssertiveMessage, announce]);
+
 	return (
 		<div className="mx-auto max-w-3xl font-sans">
 			<p className="mt-0 mb-3 text-sm text-slate-700">
@@ -67,7 +111,9 @@ function InteractiveLiveRegionWrapper({
 				Narrator or NVDA) active, or edit the Storybook Controls
 				directly. The visual mirror is marked{' '}
 				<code>aria-hidden=&quot;true&quot;</code> so only the real{' '}
-				<code>LiveRegion</code> is spoken.
+				<code>LiveRegion</code> is spoken. Click{' '}
+				<strong>Save Status (Polite)</strong> twice to test duplicate
+				re-announcement via <code>useLiveAnnouncement</code>.
 			</p>
 
 			<div className="flex flex-wrap gap-2">
@@ -75,10 +121,7 @@ function InteractiveLiveRegionWrapper({
 					type="button"
 					className={BUTTON_CLASSES}
 					onClick={() =>
-						onUpdateMessages({
-							politeMessage: 'Settings saved successfully.',
-							assertiveMessage: '',
-						})
+						announce('Settings saved successfully.', 'polite')
 					}
 				>
 					Save Status (Polite)
@@ -87,11 +130,10 @@ function InteractiveLiveRegionWrapper({
 					type="button"
 					className={BUTTON_CLASSES}
 					onClick={() =>
-						onUpdateMessages({
-							politeMessage:
-								'5 matching items out of 40 total available.',
-							assertiveMessage: '',
-						})
+						announce(
+							'5 matching items out of 40 total available.',
+							'polite'
+						)
 					}
 				>
 					Filter Count (Polite)
@@ -100,11 +142,10 @@ function InteractiveLiveRegionWrapper({
 					type="button"
 					className={ALERT_BUTTON_CLASSES}
 					onClick={() =>
-						onUpdateMessages({
-							politeMessage: '',
-							assertiveMessage:
-								'No items match the current filters. Reset filters to view all items.',
-						})
+						announce(
+							'No items match the current filters. Reset filters to view all items.',
+							'assertive'
+						)
 					}
 				>
 					Zero Matches (Assertive)
@@ -112,12 +153,7 @@ function InteractiveLiveRegionWrapper({
 				<button
 					type="button"
 					className={BUTTON_CLASSES}
-					onClick={() =>
-						onUpdateMessages({
-							politeMessage: '',
-							assertiveMessage: '',
-						})
-					}
+					onClick={clearAnnouncements}
 				>
 					Clear All
 				</button>
@@ -143,7 +179,7 @@ function InteractiveAnnouncerStory(args: LiveRegionProps) {
 	return (
 		<InteractiveLiveRegionWrapper
 			{...args}
-			onUpdateMessages={(next) => updateArgs(next)}
+			onSyncArgs={(next) => updateArgs(next)}
 		/>
 	);
 }
@@ -193,17 +229,23 @@ export const InteractiveAnnouncer: Story = {
 		);
 
 		await step(
-			'Trigger polite save status without moving focus',
+			'Trigger polite save status and duplicate re-announcement without moving focus',
 			async () => {
 				const saveButton = await canvas.findByRole('button', {
 					name: /save status \(polite\)/i,
 				});
 				await userEvent.click(saveButton);
+				await expect(politeRegion).toHaveTextContent(
+					'Settings saved successfully.'
+				);
+				await expect(saveButton).toHaveFocus();
+
+				// Clicking again triggers the 20ms clear-and-restore re-announcement cycle
+				await userEvent.click(saveButton);
 				await waitFor(async () => {
 					await expect(politeRegion).toHaveTextContent(
 						'Settings saved successfully.'
 					);
-					await expect(assertiveRegion).toHaveTextContent('');
 				});
 				await expect(saveButton).toHaveFocus();
 			}
@@ -214,31 +256,22 @@ export const InteractiveAnnouncer: Story = {
 				name: /filter count \(polite\)/i,
 			});
 			await userEvent.click(filterButton);
-			await waitFor(async () => {
-				await expect(politeRegion).toHaveTextContent(
-					'5 matching items out of 40 total available.'
-				);
-				await expect(assertiveRegion).toHaveTextContent('');
-			});
+			await expect(politeRegion).toHaveTextContent(
+				'5 matching items out of 40 total available.'
+			);
 			await expect(filterButton).toHaveFocus();
 		});
 
-		await step(
-			'Trigger assertive zero-match alert and clear polite channel',
-			async () => {
-				const alertButton = await canvas.findByRole('button', {
-					name: /zero matches \(assertive\)/i,
-				});
-				await userEvent.click(alertButton);
-				await waitFor(async () => {
-					await expect(assertiveRegion).toHaveTextContent(
-						'No items match the current filters. Reset filters to view all items.'
-					);
-					await expect(politeRegion).toHaveTextContent('');
-				});
-				await expect(alertButton).toHaveFocus();
-			}
-		);
+		await step('Trigger assertive zero-match alert', async () => {
+			const alertButton = await canvas.findByRole('button', {
+				name: /zero matches \(assertive\)/i,
+			});
+			await userEvent.click(alertButton);
+			await expect(assertiveRegion).toHaveTextContent(
+				'No items match the current filters. Reset filters to view all items.'
+			);
+			await expect(alertButton).toHaveFocus();
+		});
 
 		await step(
 			'Clear all announcements while keeping both regions mounted',
@@ -247,12 +280,10 @@ export const InteractiveAnnouncer: Story = {
 					name: /clear all/i,
 				});
 				await userEvent.click(clearButton);
-				await waitFor(async () => {
-					await expect(politeRegion).toHaveTextContent('');
-					await expect(assertiveRegion).toHaveTextContent('');
-				});
 				await expect(politeRegion).toBeInTheDocument();
 				await expect(assertiveRegion).toBeInTheDocument();
+				await expect(politeRegion).toHaveTextContent('');
+				await expect(assertiveRegion).toHaveTextContent('');
 			}
 		);
 	},
