@@ -1,0 +1,86 @@
+import { Canvas, Meta } from '@storybook/addon-docs/blocks';
+import * as AccessibleSliderStories from './AccessibleSlider.stories';
+
+<Meta of={AccessibleSliderStories} />
+
+# AccessibleSlider
+
+`AccessibleSlider` is a screen-reader-hardened range input primitive engineered for clean speech output in **Windows Narrator** and **NVDA**.
+
+<Canvas of={AccessibleSliderStories.InteractiveBudgetSlider} />
+
+## Screen-Reader Speech Hygiene
+
+Standard `<input type="range">` controls paired with dynamic `<label>` text (such as `Max price: $250`) often cause screen readers to re-announce the entire label and helper description on every arrow-key step. `AccessibleSlider` avoids this by:
+
+- Keeping `aria-label` **static** (`${label} — ${hint}` when `hint` is provided, or `label` otherwise) so assistive technology announces the name and hint once when focus enters the slider.
+- Exposing live, human-friendly units via `aria-valuetext` (such as `"No maximum price cap"` or `"Up to $250 all-in"`) so stepping with arrow keys speaks only the new value.
+- Marking the visual helper text below the control `aria-hidden="true"` so the hint is never spoken twice.
+- Binding `<label htmlFor>` to a collision-free `useId()` (or explicit `id`) so clicking the label still focuses the input.
+
+## Props
+
+| Prop           | Type                          | Required | Default   | Description                                                                                                  |
+| -------------- | ----------------------------- | -------- | --------- | ------------------------------------------------------------------------------------------------------------ |
+| `label`        | `string`                      | Yes      | —         | Static label displayed in `<label>` and used as the base of `aria-label`.                                    |
+| `value`        | `number`                      | Yes      | —         | Current controlled numeric value.                                                                            |
+| `min`          | `number`                      | Yes      | —         | Minimum allowed numeric value.                                                                               |
+| `max`          | `number`                      | Yes      | —         | Maximum allowed numeric value.                                                                               |
+| `step`         | `number`                      | No       | `1`       | Step increment for keyboard arrows and pointer dragging.                                                     |
+| `onChange`     | `(nextValue: number) => void` | Yes      | —         | Callback invoked with the parsed numeric value when the slider changes.                                      |
+| `valueText`    | `string`                      | No       | —         | Human-readable live value mapped to `aria-valuetext`.                                                        |
+| `displayValue` | `string`                      | No       | —         | Formatted value displayed beside the visual label (`{label}: {displayValue}`) without mutating `aria-label`. |
+| `hint`         | `string`                      | No       | —         | Helper text shown visually (`aria-hidden="true"`) and folded into the static `aria-label`.                   |
+| `id`           | `string`                      | No       | `useId()` | Explicit `id` overriding the auto-generated `useId()` binding.                                               |
+| `disabled`     | `boolean`                     | No       | `false`   | Disables interaction and applies muted disabled styling.                                                     |
+| `inputTestId`  | `string`                      | No       | —         | Optional `data-testid` applied to the `<input type="range">` element.                                        |
+| `valueTestId`  | `string`                      | No       | —         | Optional `data-testid` applied to the visual value `<span>`.                                                 |
+| `className`    | `string`                      | No       | —         | Additional Tailwind utility classes merged onto the outer wrapper `<div>`.                                   |
+
+## Basic Usage
+
+```tsx
+import { useState } from 'react';
+import { AccessibleSlider } from '@jjbenak/accessible-ui-primitives';
+
+export function PriceCapControl() {
+	const [maxDollars, setMaxDollars] = useState(600);
+	const isUncapped = maxDollars >= 600;
+
+	return (
+		<AccessibleSlider
+			label="Max all-in price"
+			min={50}
+			max={600}
+			step={10}
+			value={maxDollars}
+			displayValue={isUncapped ? 'No cap' : `$${maxDollars}`}
+			valueText={
+				isUncapped
+					? 'No maximum price cap'
+					: `Up to $${maxDollars} all-in`
+			}
+			hint="Includes base ticket price, service fee, and facility charge."
+			onChange={setMaxDollars}
+		/>
+	);
+}
+```
+
+## Stories
+
+### Volume Control (No Hint)
+
+Demonstrates `AccessibleSlider` without helper text, mapping `0` to `"Muted"` via `aria-valuetext`.
+
+<Canvas of={AccessibleSliderStories.VolumeControl} />
+
+### Disabled
+
+<Canvas of={AccessibleSliderStories.Disabled} />
+
+## Testing Notes
+
+- Query the control with `await screen.findByRole('slider', { name: /.../i })`.
+- Assert `aria-label` stays unchanged while `aria-valuetext` updates when stepping values.
+- In jsdom unit tests, update `<input type="range">` through the native `HTMLInputElement.prototype` value setter and dispatch a bubbling `input` event.

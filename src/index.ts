@@ -1,3 +1,7 @@
+export {
+	AccessibleSlider,
+	type AccessibleSliderProps,
+} from './components/AccessibleSlider';
 export { LiveRegion, type LiveRegionProps } from './components/LiveRegion';
 export { Modal } from './components/Modal';
 export type { ModalProps } from './components/Modal';
