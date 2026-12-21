@@ -13,6 +13,11 @@ export {
 	type UseLiveAnnouncementResult,
 } from './hooks/useLiveAnnouncement';
 export {
+	useRovingFocus2D,
+	type UseRovingFocus2DOptions,
+	type UseRovingFocus2DResult,
+} from './hooks/useRovingFocus2D';
+export {
 	useScrollLock,
 	type UseScrollLockOptions,
 } from './hooks/useScrollLock';
