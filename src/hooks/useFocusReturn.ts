@@ -1,22 +1,34 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 
+type FocusableElement = HTMLElement | SVGElement;
+
+function isFocusableElement(
+	element: Element | null
+): element is FocusableElement {
+	return (
+		element !== null &&
+		typeof (element as Partial<FocusableElement>).focus === 'function'
+	);
+}
+
 /**
- * Caches the active element when an interactive layer opens and restores focus
- * when the layer closes or unmounts.
+ * Caches the active element (HTML or SVG) when an interactive layer opens and
+ * restores focus when the layer closes or unmounts.
  *
  * @param isOpen - Whether the containing interactive primitive is active.
  */
 export function useFocusReturn(isOpen: boolean): void {
-	const previouslyFocusedElementRef = useRef<HTMLElement | null>(null);
+	const previouslyFocusedElementRef = useRef<FocusableElement | null>(null);
 	const wasOpenRef = useRef(false);
 
 	// Capture the active trigger synchronously before layout paint and focus trap mutations
 	useLayoutEffect(() => {
 		if (isOpen && !wasOpenRef.current) {
-			previouslyFocusedElementRef.current =
-				document.activeElement instanceof HTMLElement
-					? document.activeElement
-					: null;
+			previouslyFocusedElementRef.current = isFocusableElement(
+				document.activeElement
+			)
+				? document.activeElement
+				: null;
 		}
 	}, [isOpen]);
 

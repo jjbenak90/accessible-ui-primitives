@@ -135,4 +135,66 @@ describe('useFocusReturn', () => {
 		).not.toBeInTheDocument();
 		expect(document.activeElement).toBe(mountButton);
 	});
+
+	it('restores focus to a focusable SVGElement trigger on close', async () => {
+		const user = userEvent.setup();
+
+		function SvgTriggerHarness() {
+			const [isOpen, setIsOpen] = useState(false);
+			useFocusReturn(isOpen);
+
+			return (
+				<div>
+					<svg
+						width="40"
+						height="40"
+						aria-label="Interactive graphic"
+					>
+						<g
+							role="button"
+							tabIndex={0}
+							aria-label="Interactive SVG node"
+							onKeyDown={(event) => {
+								if (event.key === '?') {
+									setIsOpen(true);
+								}
+							}}
+						>
+							<circle cx="20" cy="20" r="10" />
+						</g>
+					</svg>
+					{isOpen ? (
+						<div role="dialog" aria-label="SVG Help Dialog">
+							<button
+								type="button"
+								onClick={() => setIsOpen(false)}
+							>
+								Close SVG Dialog
+							</button>
+						</div>
+					) : null}
+				</div>
+			);
+		}
+
+		render(<SvgTriggerHarness />);
+
+		const svgNode = await screen.findByRole('button', {
+			name: /interactive svg node/i,
+		});
+		(svgNode as unknown as SVGElement).focus();
+		expect(document.activeElement).toBe(svgNode);
+
+		await user.keyboard('?');
+
+		const closeButton = await screen.findByRole('button', {
+			name: /close svg dialog/i,
+		});
+		await user.click(closeButton);
+
+		expect(
+			screen.queryByRole('dialog', { name: /svg help dialog/i })
+		).not.toBeInTheDocument();
+		expect(document.activeElement).toBe(svgNode);
+	});
 });
