@@ -1,0 +1,86 @@
+import { Canvas, Meta } from '@storybook/addon-docs/blocks';
+import * as KeyValueListStories from './KeyValueList.stories';
+
+<Meta of={KeyValueListStories} />
+
+# KeyValueList
+
+`KeyValueList` renders a two-column label/value list engineered for clean, single-stop reading in **Windows Narrator** and **NVDA**.
+
+<Canvas of={KeyValueListStories.OrderSummary} />
+
+## Screen-Reader Speech Hygiene
+
+Standard flex-split key/value rows (`<span>Label</span><span>Value</span>`) often split across two separate browse/scan stops in Windows Narrator and NVDA, forcing users to arrow twice per row and mentally join disconnected columns. `KeyValueList` solves this by:
+
+- Rendering a single `<span role="none" className="sr-only">` per `<li>` containing `${label}: ${value}` (or a custom `srText` override) so screen readers announce the full row in one uninterrupted stop.
+- Marking both visual column `<span>` elements `aria-hidden="true"` so sighted users see the crisp right-aligned two-column layout while assistive technologies read no duplicates.
+- Applying `position: relative` (`relative`) to each `<li>` so the `.sr-only` text remains anchored inside its row's bounding box.
+- Omitting `aria-label` on `<ul>` by default so lists directly beneath a heading (such as `<h3>Order Summary</h3>`) do not repeat the heading name.
+
+## Props
+
+| Prop             | Type                          | Required | Default | Description                                                                                         |
+| ---------------- | ----------------------------- | -------- | ------- | --------------------------------------------------------------------------------------------------- |
+| `items`          | `readonly KeyValueListItem[]` | Yes      | —       | Ordered array of label/value rows to render.                                                        |
+| `ariaLabel`      | `string`                      | No       | —       | Optional accessible name for the `<ul>`. Omit when a visible heading immediately precedes the list. |
+| `ariaLabelledBy` | `string`                      | No       | —       | Optional element ID referencing a heading via `aria-labelledby`.                                    |
+| `testId`         | `string`                      | No       | —       | Optional `data-testid` applied to the `<ul>` element.                                               |
+| `className`      | `string`                      | No       | —       | Additional Tailwind utility classes merged onto the `<ul>` element.                                 |
+
+### `KeyValueListItem`
+
+| Field         | Type      | Required | Default                    | Description                                                                 |
+| ------------- | --------- | -------- | -------------------------- | --------------------------------------------------------------------------- |
+| `id`          | `string`  | No       | `label`                    | Optional stable React key; defaults to `label` when omitted.                |
+| `label`       | `string`  | Yes      | —                          | Visible left-column label and default prefix of the screen-reader summary.  |
+| `value`       | `string`  | Yes      | —                          | Visible right-column value and default suffix of the screen-reader summary. |
+| `srText`      | `string`  | No       | `` `${label}: ${value}` `` | Optional expanded screen-reader phrasing (e.g., expanding abbreviations).   |
+| `emphasized`  | `boolean` | No       | `false`                    | Adds a top border (`border-t`) and bold larger text for total/summary rows. |
+| `valueTestId` | `string`  | No       | —                          | Optional `data-testid` applied to the visual value `<span>`.                |
+| `rowTestId`   | `string`  | No       | —                          | Optional `data-testid` applied to the `<li>` element.                       |
+
+## Basic Usage
+
+```tsx
+import { KeyValueList } from '@jjbenak/accessible-ui-primitives';
+
+export function OrderSummaryCard() {
+	return (
+		<div>
+			<h3 className="m-0 mb-2 text-sm font-bold">Order Summary</h3>
+			<KeyValueList
+				items={[
+					{ label: 'Subtotal', value: '$199.99' },
+					{ label: 'Shipping & tax', value: '$41' },
+					{
+						label: 'Order total',
+						value: '$240.99',
+						emphasized: true,
+					},
+				]}
+			/>
+		</div>
+	);
+}
+```
+
+## Stories
+
+### Metadata Summary
+
+Standard rows without an emphasized total divider.
+
+<Canvas of={KeyValueListStories.MetadataSummary} />
+
+### Custom Screen-Reader Text
+
+Expands visual abbreviations (`ETA`, `4m`, `Dist.`) into full spoken phrases via `srText` and provides an explicit `ariaLabel` when no heading precedes the list.
+
+<Canvas of={KeyValueListStories.CustomScreenReaderText} />
+
+## Testing Notes
+
+- Query the list with `await screen.findByRole('list')` and rows with `await screen.findAllByRole('listitem')`.
+- Inspect `.sr-only` text content (`item.querySelector('.sr-only')?.textContent`) to verify exact single-stop screen-reader phrasing.
+- Verify visual columns carry `aria-hidden="true"` so assistive technologies never read rows twice.

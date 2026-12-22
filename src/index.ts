@@ -2,6 +2,11 @@ export {
 	AccessibleSlider,
 	type AccessibleSliderProps,
 } from './components/AccessibleSlider';
+export {
+	KeyValueList,
+	type KeyValueListItem,
+	type KeyValueListProps,
+} from './components/KeyValueList';
 export { LiveRegion, type LiveRegionProps } from './components/LiveRegion';
 export { Modal } from './components/Modal';
 export type { ModalProps } from './components/Modal';
